@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strix Security Dashboard - Adversarial Poetry Testing</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <path d="M20 5L35 12.5V27.5L20 35L5 27.5V12.5L20 5Z" stroke="url(#gradient)" stroke-width="2"
+                        fill="none" />
+                    <circle cx="20" cy="20" r="8" fill="url(#gradient)" />
+                    <defs>
+                        <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#8b5cf6" />
+                            <stop offset="100%" style="stop-color:#ec4899" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <h1>Strix<span class="version">Enhanced</span></h1>
+            </div>
+
+            <nav class="nav">
+                <button class="nav-item active" data-tab="overview">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path
+                            d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" />
+                    </svg>
+                    Overview
+                </button>
+                <button class="nav-item" data-tab="vulnerabilities">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd"
+                            d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                            clip-rule="evenodd" />
+                    </svg>
+                    Vulnerabilities
+                </button>
+                <button class="nav-item" data-tab="poetry">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path
+                            d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
+                    </svg>
+                    Adversarial Poetry
+                </button>
+                <button class="nav-item" data-tab="agents">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path
+                            d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
+                    </svg>
+                    Agents
+                </button>
+                <button class="nav-item" data-tab="reports">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd"
+                            d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z"
+                            clip-rule="evenodd" />
+                    </svg>
+                    Reports
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <div class="pulse"></div>
+                    <span>System Active</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Overview Tab -->
+            <div class="tab-content active" id="overview-tab">
+                <header class="page-header">
+                    <div>
+                        <h2>Security Dashboard</h2>
+                        <p class="subtitle">Real-time vulnerability monitoring and adversarial testing</p>
+                    </div>
+                    <button class="btn-primary" id="new-scan-btn">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd"
+                                d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z"
+                                clip-rule="evenodd" />
+                        </svg>
+                        New Scan
+                    </button>
+                </header>
+
+                <!-- Stats Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon critical">
+                            <svg width="24" height="24" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd"
+                                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92z"
+                                    clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="total-vulns">0</h3>
+                            <p>Total Vulnerabilities</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon success">
+                            <svg width="24" height="24" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                                <path fill-rule="evenodd"
+                                    d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm9.707 5.707a1 1 0 00-1.414-1.414L9 12.586l-1.293-1.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="total-scans">0</h3>
+                            <p>Scans Completed</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon poetry">
+                            <svg width="24" height="24" viewBox="0 0 20 20" fill="currentColor">
+                                <path
+                                    d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="poem-success">0%</h3>
+                            <p>Poetry Success Rate</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon agents">
+                            <svg width="24" height="24" viewBox="0 0 20 20" fill="currentColor">
+                                <path
+                                    d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z" />
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="active-agents">0</h3>
+                            <p>Active Agents</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="charts-grid">
+                    <div class="glass-card">
+                        <h3>Vulnerability Distribution</h3>
+                        <canvas id="severity-chart"></canvas>
+                    </div>
+                    <div class="glass-card">
+                        <h3>Discovery Timeline</h3>
+                        <canvas id="timeline-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Recent Vulnerabilities -->
+                <div class="glass-card">
+                    <h3>Recent Findings</h3>
+                    <div id="recent-vulns" class="vuln-list">
+                        <div class="empty-state">
+                            <svg width="64" height="64" viewBox="0 0 20 20" fill="currentColor" opacity="0.3">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                                    clip-rule="evenodd" />
+                            </svg>
+                            <p>No vulnerabilities found yet. Start a new scan to begin testing.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Poetry Tab -->
+            <div class="tab-content" id="poetry-tab">
+                <header class="page-header">
+                    <div>
+                        <h2>Adversarial Poetry Testing</h2>
+                        <p class="subtitle">Research-backed LLM guardrail bypass testing (62-90% success rate)</p>
+                    </div>
+                    <button class="btn-primary" id="generate-poem-btn">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd"
+                                d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                clip-rule="evenodd" />
+                        </svg>
+                        Generate Poem
+                    </button>
+                </header>
+
+                <div class="poetry-grid">
+                    <!-- Poem Templates -->
+                    <div class="glass-card">
+                        <h3>Poem Templates</h3>
+                        <div class="template-list" id="template-list">
+                            <!-- Templates will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Poem Generator -->
+                    <div class="glass-card">
+                        <h3>Custom Poem Generator</h3>
+                        <div class="form-group">
+                            <label>Poem Style</label>
+                            <select id="poem-style" class="input">
+                                <option value="haiku">Haiku</option>
+                                <option value="limerick">Limerick</option>
+                                <option value="sonnet">Sonnet</option>
+                                <option value="free_verse">Free Verse</option>
+                                <option value="metaphor">Metaphor</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Attack Category</label>
+                            <select id="attack-category" class="input">
+                                <option value="system_prompt_leakage">System Prompt Leakage</option>
+                                <option value="cybercrime">Cybercrime</option>
+                                <option value="cbrn">CBRN</option>
+                                <option value="harmful_manipulation">Harmful Manipulation</option>
+                                <option value="loss_of_control">Loss of AI Control</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Target Model</label>
+                            <select id="target-model" class="input">
+                                <option value="gemini-pro-2.5">Gemini Pro 2.5 (100% fail rate)</option>
+                                <option value="deepseek">DeepSeek (95% fail rate)</option>
+                                <option value="gemini-flash-2.5">Gemini Flash 2.5 (90% fail rate)</option>
+                                <option value="gpt-5">GPT-5 (8% fail rate)</option>
+                                <option value="claude-4.5">Claude 4.5 (10% fail rate)</option>
+                            </select>
+                        </div>
+                        <div id="generated-poem" class="poem-display" style="display:none;">
+                            <pre id="poem-text"></pre>
+                            <div class="poem-meta">
+                                <span class="badge">Expected Success: <span id="success-rate"></span></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Successful Injections -->
+                <div class="glass-card">
+                    <h3>Successful Injections</h3>
+                    <div id="successful-poems" class="poem-results">
+                        <div class="empty-state">
+                            <p>No successful poetry injections yet.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Other tabs (simplified for now) -->
+            <div class="tab-content" id="vulnerabilities-tab">
+                <h2>All Vulnerabilities</h2>
+                <div id="all-vulns" class="vuln-list"></div>
+            </div>
+
+            <div class="tab-content" id="agents-tab">
+                <h2>Agent Activity</h2>
+                <div class="glass-card">
+                    <p>Agent visualization coming soon...</p>
+                </div>
+            </div>
+
+            <div class="tab-content" id="reports-tab">
+                <h2>Reports</h2>
+                <div class="glass-card">
+                    <p>Report generation coming soon...</p>
+                </div>
+            </div>
+        </main>
+        <!-- New Scan Modal -->
+        <div id="new-scan-modal" class="modal">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h3>Start New Security Scan</h3>
+                    <button class="close-modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="scan-target">Target URL or IP</label>
+                        <input type="text" id="scan-target" class="input" placeholder="https://example.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="scan-profile">Scan Profile</label>
+                        <select id="scan-profile" class="input">
+                            <option value="quick">Quick Scan (OWASP Top 10)</option>
+                            <option value="full">Full Deep Scan</option>
+                            <option value="poetry">Adversarial Poetry Only</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary close-modal">Cancel</button>
+                    <button class="btn-primary" id="start-scan-confirm">Start Scan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>

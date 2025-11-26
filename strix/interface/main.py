@@ -313,6 +313,15 @@ Examples:
         ),
     )
 
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help=(
+            "Launch web dashboard on http://localhost:8080 for real-time monitoring. "
+            "Includes adversarial poetry testing and interactive vulnerability visualization."
+        ),
+    )
+
     args = parser.parse_args()
 
     if args.instruction:
@@ -482,6 +491,43 @@ def main() -> None:
 
     args.local_sources = collect_local_sources(args.targets_info)
 
+    # Launch web dashboard if requested
+    if args.web:
+        import subprocess
+        import webbrowser
+        from pathlib import Path
+        
+        console = Console()
+        console.print("\n[bold cyan]🌐 Launching Strix Web Dashboard...[/]\n")
+        
+        # Start the API server in background
+        api_server_path = Path(__file__).parent / "api_server.py"
+        server_process = subprocess.Popen(
+            [sys.executable, str(api_server_path)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        
+        # Wait a moment for server to start
+        import time
+        time.sleep(2)
+        
+        # Open browser
+        console.print("[green]✓[/] Dashboard server started on http://localhost:8080")
+        console.print("[dim]Opening browser...[/]\n")
+        webbrowser.open("http://localhost:8080")
+        
+        console.print("[bold yellow]Press Ctrl+C to stop the dashboard and exit[/]\n")
+        
+        try:
+            # Keep server running
+            server_process.wait()
+        except KeyboardInterrupt:
+            console.print("\n[yellow]Shutting down dashboard...[/]")
+            server_process.terminate()
+            server_process.wait()
+            sys.exit(0)
+    
     if args.non_interactive:
         asyncio.run(run_cli(args))
     else:
