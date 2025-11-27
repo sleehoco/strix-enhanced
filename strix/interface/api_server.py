@@ -9,15 +9,22 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import litellm
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from strix.agents.StrixAgent.strix_agent import StrixAgent
+from strix.interface.utils import infer_target_type
+from strix.llm.config import LLMConfig
+from strix.telemetry.tracer import Tracer, set_global_tracer
 
 
 class VulnerabilityReport(BaseModel):
@@ -96,6 +103,7 @@ manager = ConnectionManager()
 # In-memory storage for demo (replace with database in production)
 vulnerabilities: list[VulnerabilityReport] = []
 scan_history: list[dict[str, Any]] = []
+active_scans: dict[str, asyncio.Task] = {}  # Track running scans
 
 # Mount static files
 dashboard_dir = Path(__file__).parent / "dashboard"
@@ -163,14 +171,157 @@ async def add_vulnerability(vuln: VulnerabilityReport) -> dict[str, str]:
     return {"status": "success", "id": vuln.id}
 
 
+async def run_scan_task(scan_id: str, target_url: str, instruction: str | None = None) -> None:
+    """Run an actual Strix security scan in the background."""
+    try:
+        # Configure LLM for Together.ai
+        model_name = os.getenv("STRIX_LLM", "together_ai/meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo")
+        api_key = os.getenv("LLM_API_KEY")
+        
+        if api_key:
+            litellm.api_key = api_key
+        
+        # Together.ai API base
+        api_base = os.getenv("LLM_API_BASE", "https://api.together.xyz/v1")
+        if api_base:
+            litellm.api_base = api_base
+
+        # Infer target type
+        try:
+            target_type, target_dict = infer_target_type(target_url)
+        except ValueError:
+            await manager.broadcast({
+                "type": "scan_error",
+                "data": {
+                    "scan_id": scan_id,
+                    "error": f"Invalid target: {target_url}",
+                }
+            })
+            return
+
+        # Prepare scan configuration
+        targets_info = [{
+            "type": target_type,
+            "details": target_dict,
+            "original": target_url
+        }]
+
+        scan_config = {
+            "scan_id": scan_id,
+            "targets": targets_info,
+            "user_instructions": instruction or "",
+            "run_name": scan_id,
+        }
+
+        # Set up tracer for vulnerability tracking
+        tracer = Tracer(scan_id)
+        tracer.set_scan_config(scan_config)
+        set_global_tracer(tracer)
+
+        # Define callback to broadcast vulnerabilities
+        async def vulnerability_callback(report_id: str, title: str, content: str, severity: str) -> None:
+            vuln_report = VulnerabilityReport(
+                id=report_id,
+                severity=severity,
+                title=title,
+                description=content,
+                category="security",
+                timestamp=datetime.now().isoformat(),
+            )
+            vulnerabilities.append(vuln_report)
+
+            # Broadcast to WebSocket clients
+            await manager.broadcast({
+                "type": "vulnerability",
+                "data": vuln_report.model_dump(),
+            })
+
+        # Set callback (need to wrap in sync function for tracer)
+        def sync_vuln_callback(report_id: str, title: str, content: str, severity: str) -> None:
+            asyncio.create_task(vulnerability_callback(report_id, title, content, severity))
+
+        tracer.vulnerability_found_callback = sync_vuln_callback
+
+        # Configure agent
+        llm_config = LLMConfig()
+        agent_config = {
+            "llm_config": llm_config,
+            "max_iterations": 300,
+            "non_interactive": True,
+        }
+
+        # Store start time
+        start_time = datetime.now().isoformat()
+        
+        # Broadcast scan started
+        await manager.broadcast({
+            "type": "scan_started",
+            "data": {
+                "id": scan_id,
+                "target": target_url,
+                "status": "running",
+                "started_at": start_time,
+            }
+        })
+
+        # Run the scan
+        agent = StrixAgent(agent_config)
+        result = await agent.execute_scan(scan_config)
+
+        # Update scan status
+        scan_data = {
+            "id": scan_id,
+            "target": target_url,
+            "status": "completed",
+            "started_at": start_time,
+            "completed_at": datetime.now().isoformat(),
+            "vulnerabilities_found": len(tracer.vulnerability_reports),
+        }
+
+        # Update scan history
+        for i, scan in enumerate(scan_history):
+            if scan["id"] == scan_id:
+                scan_history[i] = scan_data
+                break
+
+        # Broadcast completion
+        await manager.broadcast({
+            "type": "scan_completed",
+            "data": scan_data,
+        })
+
+    except Exception as e:
+        # Broadcast error
+        await manager.broadcast({
+            "type": "scan_error",
+            "data": {
+                "scan_id": scan_id,
+                "error": str(e),
+            }
+        })
+        
+        # Update scan status
+        for i, scan in enumerate(scan_history):
+            if scan["id"] == scan_id:
+                scan_history[i]["status"] = "failed"
+                scan_history[i]["error"] = str(e)
+                break
+
+
 @app.post("/api/scan/start")
 async def start_scan(target: dict[str, str]) -> dict[str, str]:
-    """Start a new security scan."""
-    scan_id = f"scan_{datetime.now().timestamp()}"
+    """Start a new security scan with Together.ai."""
+    target_url = target.get("url", "").strip()
+    instruction = target.get("instruction", "").strip() or None
+    
+    if not target_url:
+        return {"status": "error", "message": "Target URL is required"}
+
+    scan_id = f"scan_{int(datetime.now().timestamp())}"
 
     scan_data = {
         "id": scan_id,
-        "target": target.get("url", ""),
+        "target": target_url,
         "status": "running",
         "started_at": datetime.now().isoformat(),
         "vulnerabilities_found": 0,
@@ -178,8 +329,15 @@ async def start_scan(target: dict[str, str]) -> dict[str, str]:
 
     scan_history.append(scan_data)
 
-    # Broadcast scan start
-    await manager.broadcast({"type": "scan_started", "data": scan_data})
+    # Start scan in background task
+    task = asyncio.create_task(run_scan_task(scan_id, target_url, instruction))
+    active_scans[scan_id] = task
+
+    # Clean up task when done
+    def cleanup_task(t: asyncio.Task) -> None:
+        active_scans.pop(scan_id, None)
+
+    task.add_done_callback(cleanup_task)
 
     return {"status": "success", "scan_id": scan_id}
 

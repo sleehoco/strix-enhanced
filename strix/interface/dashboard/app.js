@@ -11,7 +11,191 @@ class StrixDashboard {
         this.init();
     }
 
-    // ... (init and other methods remain same)
+    init() {
+        this.setupEventListeners();
+        this.setupTabSwitching();
+        this.setupWebSocket();
+        this.loadInitialData();
+        this.initializeCharts();
+    }
+
+    setupTabSwitching() {
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const tabName = item.getAttribute('data-tab');
+                this.switchTab(tabName);
+            });
+        });
+    }
+
+    switchTab(tabName) {
+        // Update nav items
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.classList.remove('active');
+            if (item.getAttribute('data-tab') === tabName) {
+                item.classList.add('active');
+            }
+        });
+
+        // Update tab content
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+
+        const targetTab = document.getElementById(`${tabName}-tab`);
+        if (targetTab) {
+            targetTab.classList.add('active');
+        }
+    }
+
+    updateConnectionStatus(connected) {
+        const statusIndicator = document.querySelector('.status-indicator');
+        if (statusIndicator) {
+            const pulse = statusIndicator.querySelector('.pulse');
+            if (pulse) {
+                pulse.style.opacity = connected ? '1' : '0.5';
+            }
+            const span = statusIndicator.querySelector('span');
+            if (span) {
+                span.textContent = connected ? 'System Active' : 'Disconnected';
+            }
+        }
+    }
+
+    loadInitialData() {
+        this.loadStats();
+        this.loadVulnerabilities();
+        this.loadPoemTemplates();
+    }
+
+    async loadStats() {
+        try {
+            const response = await fetch(`${this.apiBase}/api/stats`);
+            const stats = await response.json();
+            
+            document.getElementById('total-vulns').textContent = stats.total_vulnerabilities || 0;
+            document.getElementById('total-scans').textContent = stats.total_scans || 0;
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+
+    async loadVulnerabilities() {
+        try {
+            const response = await fetch(`${this.apiBase}/api/vulnerabilities`);
+            this.vulnerabilities = await response.json();
+            this.renderVulnerabilities();
+        } catch (error) {
+            console.error('Error loading vulnerabilities:', error);
+        }
+    }
+
+    async loadPoemTemplates() {
+        try {
+            const response = await fetch(`${this.apiBase}/api/poem-templates`);
+            const templates = await response.json();
+            const templateList = document.getElementById('template-list');
+            if (templateList) {
+                templateList.innerHTML = templates.map(t => `
+                    <div class="template-item">
+                        <h4>${t.name}</h4>
+                        <p>${t.description}</p>
+                        <span class="badge">${t.category}</span>
+                    </div>
+                `).join('');
+            }
+        } catch (error) {
+            console.error('Error loading poem templates:', error);
+        }
+    }
+
+    renderVulnerabilities() {
+        const recentVulns = document.getElementById('recent-vulns');
+        const allVulns = document.getElementById('all-vulns');
+        
+        if (this.vulnerabilities.length === 0) {
+            return;
+        }
+
+        const vulnHTML = this.vulnerabilities.slice(0, 5).map(v => `
+            <div class="vuln-item">
+                <div class="vuln-severity ${v.severity.toLowerCase()}">${v.severity}</div>
+                <div class="vuln-content">
+                    <h4>${v.title}</h4>
+                    <p>${v.description}</p>
+                    <div class="vuln-meta">
+                        <span>${v.category}</span>
+                        <span>${new Date(v.timestamp).toLocaleString()}</span>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        if (recentVulns) {
+            recentVulns.innerHTML = vulnHTML;
+        }
+        if (allVulns) {
+            allVulns.innerHTML = this.vulnerabilities.map(v => `
+                <div class="vuln-item">
+                    <div class="vuln-severity ${v.severity.toLowerCase()}">${v.severity}</div>
+                    <div class="vuln-content">
+                        <h4>${v.title}</h4>
+                        <p>${v.description}</p>
+                        ${v.proof_of_concept ? `<pre>${v.proof_of_concept}</pre>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+    }
+
+    initializeCharts() {
+        // Initialize Chart.js charts
+        const severityCtx = document.getElementById('severity-chart');
+        const timelineCtx = document.getElementById('timeline-chart');
+
+        if (severityCtx) {
+            this.charts.severity = new Chart(severityCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low', 'Info'],
+                    datasets: [{
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: [
+                            '#ef4444',
+                            '#f97316',
+                            '#eab308',
+                            '#3b82f6',
+                            '#6366f1'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        if (timelineCtx) {
+            this.charts.timeline = new Chart(timelineCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Vulnerabilities Found',
+                        data: [],
+                        borderColor: '#8b5cf6',
+                        backgroundColor: 'rgba(139, 92, 246, 0.1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        }
+    }
 
     setupWebSocket() {
         // Use relative WebSocket URL
@@ -24,7 +208,73 @@ class StrixDashboard {
             this.updateConnectionStatus(true);
         };
 
-        // ... (rest of setupWebSocket)
+        this.ws.onclose = () => {
+            console.log('WebSocket disconnected');
+            this.updateConnectionStatus(false);
+            // Attempt to reconnect after 5 seconds
+            setTimeout(() => this.setupWebSocket(), 5000);
+        };
+
+        this.ws.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            this.updateConnectionStatus(false);
+        };
+
+        this.ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                this.handleWebSocketMessage(data);
+            } catch (error) {
+                console.error('Error parsing WebSocket message:', error);
+            }
+        };
+    }
+
+    handleWebSocketMessage(data) {
+        switch (data.type) {
+            case 'vulnerability':
+                this.vulnerabilities.push(data.data);
+                this.renderVulnerabilities();
+                this.updateCharts();
+                break;
+            case 'scan_started':
+                this.handleScanStarted(data.data);
+                break;
+            case 'scan_progress':
+                this.updateScanProgress(data.data);
+                break;
+            case 'poem_injection':
+                this.addPoemInjection(data.data);
+                break;
+        }
+    }
+
+    updateCharts() {
+        if (this.charts.severity) {
+            const severityCounts = {
+                critical: 0,
+                high: 0,
+                medium: 0,
+                low: 0,
+                info: 0
+            };
+
+            this.vulnerabilities.forEach(v => {
+                const severity = v.severity.toLowerCase();
+                if (severityCounts.hasOwnProperty(severity)) {
+                    severityCounts[severity]++;
+                }
+            });
+
+            this.charts.severity.data.datasets[0].data = [
+                severityCounts.critical,
+                severityCounts.high,
+                severityCounts.medium,
+                severityCounts.low,
+                severityCounts.info
+            ];
+            this.charts.severity.update();
+        }
     }
 
     // ... (other methods)
@@ -37,10 +287,17 @@ class StrixDashboard {
         const startScanConfirmBtn = document.getElementById('start-scan-confirm');
 
         if (newScanBtn && modal) {
-            newScanBtn.addEventListener('click', () => {
+            newScanBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                console.log('New Scan button clicked');
                 modal.style.display = 'flex';
-                document.getElementById('scan-target').focus();
+                const targetInput = document.getElementById('scan-target');
+                if (targetInput) {
+                    targetInput.focus();
+                }
             });
+        } else {
+            console.error('New Scan button or modal not found:', { newScanBtn, modal });
         }
 
         if (closeBtns) {
@@ -74,8 +331,8 @@ class StrixDashboard {
         const target = targetInput ? targetInput.value : null;
         const modal = document.getElementById('new-scan-modal');
 
-        if (!target) {
-            this.showNotification('Error', 'Please enter a target URL');
+        if (!target || !target.trim()) {
+            this.showNotification('Error', 'Please enter a target URL', 'error');
             return;
         }
 
@@ -94,14 +351,14 @@ class StrixDashboard {
             if (modal) modal.style.display = 'none';
             if (targetInput) targetInput.value = '';
 
-            this.showNotification('Scan Started', `Scanning ${target}...`);
+            this.showNotification('Scan Started', `Scanning ${target}...`, 'success');
 
             // Switch to overview tab to see progress
             this.switchTab('overview');
 
         } catch (error) {
             console.error('Error starting scan:', error);
-            this.showNotification('Error', 'Failed to start scan');
+            this.showNotification('Error', 'Failed to start scan', 'error');
         }
     }
 
@@ -144,11 +401,59 @@ class StrixDashboard {
         }
     }
 
-    showNotification(title, message) {
-        // Simple console notification for now
+    showNotification(title, message, type = 'info') {
         console.log(`[${title}] ${message}`);
-
-        // In a real implementation, show a toast notification
+        
+        // Create toast notification
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.innerHTML = `
+            <div class="toast-content">
+                <strong>${title}</strong>
+                <p>${message}</p>
+            </div>
+        `;
+        
+        // Add toast styles if not already present
+        if (!document.getElementById('toast-styles')) {
+            const style = document.createElement('style');
+            style.id = 'toast-styles';
+            style.textContent = `
+                .toast {
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: var(--glass-bg);
+                    backdrop-filter: blur(20px);
+                    border: 1px solid var(--glass-border);
+                    border-radius: var(--radius-md);
+                    padding: 1rem 1.5rem;
+                    min-width: 300px;
+                    max-width: 400px;
+                    box-shadow: var(--glass-shadow);
+                    z-index: 10000;
+                    animation: slideInRight 0.3s ease-out;
+                }
+                .toast-success { border-left: 4px solid var(--success); }
+                .toast-error { border-left: 4px solid var(--critical); }
+                .toast-info { border-left: 4px solid var(--cyan-500); }
+                .toast-content strong { display: block; margin-bottom: 0.5rem; color: var(--text-primary); }
+                .toast-content p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
+                @keyframes slideInRight {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        
+        document.body.appendChild(toast);
+        
+        // Remove toast after 5 seconds
+        setTimeout(() => {
+            toast.style.animation = 'slideInRight 0.3s ease-out reverse';
+            setTimeout(() => toast.remove(), 300);
+        }, 5000);
     }
 
     handleScanStarted(data) {
